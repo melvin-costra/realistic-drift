@@ -1,4 +1,4 @@
-local version = "v1.0.0"
+local version = "v1.1.0"
 script_author("Melvin Costra")
 script_name("Realistic Drift")
 script_description("Realistic Drift - это скрипт, созданный для более реалистичного и плавного дрифта в SA-MP. В основе лежит настройка хендлинга от Bob Santana.")
@@ -80,10 +80,12 @@ end
 
 local CONFIG = {
     DIR = getWorkingDirectory() .. "\\config",
-    MIGRATION = "20.11.2026",
+    MIGRATION = "01.12.2026",
 
     DEFAULT = {
         theme = "shibuya_rain",
+        fov = 70,
+        camera_height = 0,
         headlight_color = { r = 45, g = 45, b = 45 },
         strobe_mode = 1,
         visual_damage_disabled = false,
@@ -116,6 +118,9 @@ function getDefaultConfig()
         },
         settings = {
             theme = default.theme,
+            fov = default.fov,
+            camera_height = default.camera_height,
+            camera_mode = 1,
             hud = {
                 mode = 1,
                 drift = true,
@@ -192,10 +197,7 @@ local DRIFT = {
         ADDR = 0x72DDD0,
         PATCH = {0x31, 0xC0, 0xC3},
     },
-    GEAR_MULT = {
-        ADDR = 0x6D073F,
-        PATCH = {0xDD, 0xD8, 0xD9, 0xEE, 0x90, 0x90},
-    },
+    GEARS = 5,
     NITRO_CONTROL = {
         ADDR = 0x6A3EA0,
         PATCH = {0xC2, 0x04, 0x00},
@@ -220,7 +222,7 @@ local DRIFT = {
         drive_type = "R",
         brake_deceleration = 4.12,
         brake_bias = 0.48,
-        steering_lock = 40.0,
+        steering_lock = 60.0,
         suspension_force_level = 0.80,
         suspension_damping_level = 1.0,
         suspension_high_spd_com_damp = 0.20,
@@ -241,7 +243,7 @@ local HOTRING = {
         centre_of_mass_y = 0.2,
         centre_of_mass_z = -0.4,
         traction_multiplier = 0.85,
-        traction_loss = 0.80,
+        traction_loss = 0.8,
         traction_bias = 0.48,
         max_velocity = 220.0,
         engine_acceleration = 26.0,
@@ -251,16 +253,22 @@ local HOTRING = {
         brake_bias = 0.52,
         steering_lock = 30.0,
         suspension_force_level = 1.5,
-        suspension_damping_level = 0.10,
+        suspension_damping_level = 0.1,
         suspension_high_spd_com_damp = 10.0,
         suspension_upper_limit = 0.29,
         suspension_lower_limit = -0.16,
         suspension_bias = 0.6,
         suspension_anti_dive_multiplier = 0.4,
-        seat_offset_distance = 0.20,
+        seat_offset_distance = 0.2,
         collision_damage_multiplier = 0.56,
     },
-    drift = { suspension_lower_limit = -0.14 },
+    drift = {
+        suspension_lower_limit = -0.14,
+        turn_mass = 5790.0,
+        traction_bias = 0.46,
+        centre_of_mass_y = -0.312,
+        centre_of_mass_z = -0.386,
+    },
 }
 
 local CARS = {
@@ -292,9 +300,15 @@ local CARS = {
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.4,
             seat_offset_distance = 0.25,
-            collision_damage_multiplier = 0.50,
+            collision_damage_multiplier = 0.5,
         },
-        drift = { suspension_lower_limit = -0.18 },
+        drift = {
+            suspension_lower_limit = -0.18,
+            turn_mass = 4870.0,
+            traction_bias = 0.45,
+            centre_of_mass_y = -0.152,
+            centre_of_mass_z = -0.238,
+        },
     },
     [405] = {
         name = "SENTINEL",
@@ -319,14 +333,20 @@ local CARS = {
             suspension_force_level = 1.0,
             suspension_damping_level = 0.08,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.30,
-            suspension_lower_limit = -0.20,
+            suspension_upper_limit = 0.3,
+            suspension_lower_limit = -0.2,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.2,
             collision_damage_multiplier = 0.56,
         },
-        drift = { suspension_lower_limit = -0.16 },
+        drift = {
+            suspension_lower_limit = -0.16,
+            turn_mass = 5230.0,
+            traction_bias = 0.492,
+            centre_of_mass_y = -0.147,
+            centre_of_mass_z = -0.387,
+        },
     },
     [415] = {
         name = "CHEETAH",
@@ -338,9 +358,9 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = -0.2,
             centre_of_mass_z = -0.2,
-            traction_multiplier = 0.80,
+            traction_multiplier = 0.8,
             traction_loss = 0.9,
-            traction_bias = 0.50,
+            traction_bias = 0.5,
             max_velocity = 230.0,
             engine_acceleration = 30.0,
             engine_inertia = 10.0,
@@ -349,16 +369,22 @@ local CARS = {
             brake_bias = 0.48,
             steering_lock = 35.0,
             suspension_force_level = 0.8,
-            suspension_damping_level = 0.20,
+            suspension_damping_level = 0.2,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.10,
+            suspension_upper_limit = 0.1,
             suspension_lower_limit = -0.15,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.6,
-            seat_offset_distance = 0.40,
+            seat_offset_distance = 0.4,
             collision_damage_multiplier = 0.54,
         },
-        drift = { suspension_lower_limit = -0.13 },
+        drift = {
+            suspension_lower_limit = -0.13,
+            turn_mass = 5390.0,
+            traction_bias = 0.47,
+            centre_of_mass_y = -0.16,
+            centre_of_mass_z = -0.232,
+        },
     },
     [426] = {
         name = "PREMIER",
@@ -390,7 +416,13 @@ local CARS = {
             seat_offset_distance = 0.2,
             collision_damage_multiplier = 0.24,
         },
-        drift = { suspension_lower_limit = -0.10 },
+        drift = {
+            suspension_lower_limit = -0.1,
+            turn_mass = 5450.0,
+            traction_bias = 0.474,
+            centre_of_mass_y = -0.151,
+            centre_of_mass_z = -0.205,
+        },
     },
     [429] = {
         name = "BANSHEE",
@@ -401,10 +433,10 @@ local CARS = {
             drag_mult = 2.0,
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.0,
-            centre_of_mass_z = -0.20,
+            centre_of_mass_z = -0.2,
             traction_multiplier = 0.75,
             traction_loss = 0.89,
-            traction_bias = 0.50,
+            traction_bias = 0.5,
             max_velocity = 200.0,
             engine_acceleration = 33.0,
             engine_inertia = 10.0,
@@ -413,16 +445,22 @@ local CARS = {
             brake_bias = 0.52,
             steering_lock = 34.0,
             suspension_force_level = 1.6,
-            suspension_damping_level = 0.10,
+            suspension_damping_level = 0.1,
             suspension_high_spd_com_damp = 5.0,
-            suspension_upper_limit = 0.30,
+            suspension_upper_limit = 0.3,
             suspension_lower_limit = -0.15,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.15,
             collision_damage_multiplier = 0.49,
         },
-        drift = { suspension_lower_limit = -0.15 },
+        drift = {
+            suspension_lower_limit = -0.15,
+            turn_mass = 5770.0,
+            traction_bias = 0.478,
+            centre_of_mass_y = -0.142,
+            centre_of_mass_z = -0.162,
+        },
     },
     [439] = {
         name = "STALLION",
@@ -434,7 +472,7 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.0,
             centre_of_mass_z = -0.15,
-            traction_multiplier = 0.80,
+            traction_multiplier = 0.8,
             traction_loss = 0.75,
             traction_bias = 0.55,
             max_velocity = 160.0,
@@ -447,14 +485,20 @@ local CARS = {
             suspension_force_level = 1.2,
             suspension_damping_level = 0.1,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.30,
+            suspension_upper_limit = 0.3,
             suspension_lower_limit = -0.2,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.0,
             seat_offset_distance = 0.3,
             collision_damage_multiplier = 0.64,
         },
-        drift = { suspension_lower_limit = -0.16 },
+        drift = {
+            suspension_lower_limit = -0.16,
+            turn_mass = 4770.0,
+            traction_bias = 0.478,
+            centre_of_mass_y = -0.116,
+            centre_of_mass_z = -0.368,
+        },
     },
     [466] = {
         name = "GLENDALE",
@@ -466,7 +510,7 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.0,
             centre_of_mass_z = 0.05,
-            traction_multiplier = 0.60,
+            traction_multiplier = 0.6,
             traction_loss = 0.84,
             traction_bias = 0.52,
             max_velocity = 160.0,
@@ -484,9 +528,15 @@ local CARS = {
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.5,
             seat_offset_distance = 0.23,
-            collision_damage_multiplier = 0.40,
+            collision_damage_multiplier = 0.4,
         },
-        drift = { suspension_lower_limit = -0.16 },
+        drift = {
+            suspension_lower_limit = -0.16,
+            turn_mass = 5480.0,
+            traction_bias = 0.491,
+            centre_of_mass_y = -0.157,
+            centre_of_mass_z = -0.248,
+        },
     },
     [475] = {
         name = "SABRE",
@@ -498,8 +548,8 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.1,
             centre_of_mass_z = 0.0,
-            traction_multiplier = 0.70,
-            traction_loss = 0.80,
+            traction_multiplier = 0.7,
+            traction_loss = 0.8,
             traction_bias = 0.53,
             max_velocity = 160.0,
             engine_acceleration = 24.0,
@@ -511,14 +561,20 @@ local CARS = {
             suspension_force_level = 1.3,
             suspension_damping_level = 0.08,
             suspension_high_spd_com_damp = 5.0,
-            suspension_upper_limit = 0.30,
-            suspension_lower_limit = -0.20,
+            suspension_upper_limit = 0.3,
+            suspension_lower_limit = -0.2,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.25,
             seat_offset_distance = 0.25,
             collision_damage_multiplier = 0.52,
         },
-        drift = { suspension_lower_limit = -0.18 },
+        drift = {
+            suspension_lower_limit = -0.18,
+            turn_mass = 5040.0,
+            traction_bias = 0.463,
+            centre_of_mass_y = -0.145,
+            centre_of_mass_z = -0.257,
+        },
     },
     [477] = {
         name = "ZR350",
@@ -530,8 +586,8 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.2,
             centre_of_mass_z = -0.1,
-            traction_multiplier = 0.80,
-            traction_loss = 0.80,
+            traction_multiplier = 0.8,
+            traction_loss = 0.8,
             traction_bias = 0.51,
             max_velocity = 200.0,
             engine_acceleration = 28.0,
@@ -541,20 +597,64 @@ local CARS = {
             brake_bias = 0.52,
             steering_lock = 30.0,
             suspension_force_level = 1.2,
-            suspension_damping_level = 0.10,
+            suspension_damping_level = 0.1,
             suspension_high_spd_com_damp = 0.0,
             suspension_upper_limit = 0.31,
             suspension_lower_limit = -0.15,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.24,
-            collision_damage_multiplier = 0.60,
+            collision_damage_multiplier = 0.6,
         },
-        drift = { suspension_lower_limit = -0.13 },
+        drift = {
+            suspension_lower_limit = -0.13,
+            turn_mass = 4890.0,
+            traction_bias = 0.459,
+            centre_of_mass_y = -0.108,
+            centre_of_mass_z = -0.175,
+        },
     },
     [494] = HOTRING,
     [502] = HOTRING,
     [503] = HOTRING,
+    [496] = {
+        name = "BLISTAC",
+        neon = { x = 0.82, y = 0.02, z = -0.46 },
+        stock = {
+            mass = 1000.0,
+            turn_mass = 2141.7,
+            drag_mult = 2.4,
+            centre_of_mass_x = 0.0,
+            centre_of_mass_y = 0.0,
+            centre_of_mass_z = -0.1,
+            traction_multiplier = 0.85,
+            traction_loss = 0.85,
+            traction_bias = 0.5,
+            max_velocity = 200.0,
+            engine_acceleration = 26.0,
+            engine_inertia = 5.0,
+            drive_type = "F",
+            brake_deceleration = 11.0,
+            brake_bias = 0.45,
+            steering_lock = 30.0,
+            suspension_force_level = 1.4,
+            suspension_damping_level = 0.1,
+            suspension_high_spd_com_damp = 0.0,
+            suspension_upper_limit = 0.28,
+            suspension_lower_limit = -0.12,
+            suspension_bias = 0.5,
+            suspension_anti_dive_multiplier = 0.0,
+            seat_offset_distance = 0.25,
+            collision_damage_multiplier = 0.5,
+        },
+        drift = {
+            suspension_lower_limit = -0.1,
+            turn_mass = 5150.0,
+            traction_bias = 0.46,
+            centre_of_mass_y = -0.106,
+            centre_of_mass_z = -0.183,
+        },
+    },
     [506] = {
         name = "SUPERGT",
         neon = { x = 0.9, y = -0.2, z = -0.5 },
@@ -576,16 +676,22 @@ local CARS = {
             brake_bias = 0.52,
             steering_lock = 30.0,
             suspension_force_level = 1.0,
-            suspension_damping_level = 0.20,
+            suspension_damping_level = 0.2,
             suspension_high_spd_com_damp = 0.0,
             suspension_upper_limit = 0.25,
-            suspension_lower_limit = -0.10,
+            suspension_lower_limit = -0.1,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
-            seat_offset_distance = 0.40,
+            seat_offset_distance = 0.4,
             collision_damage_multiplier = 0.54,
         },
-        drift = { suspension_lower_limit = -0.10 },
+        drift = {
+            suspension_lower_limit = -0.1,
+            turn_mass = 5670.0,
+            traction_bias = 0.418,
+            centre_of_mass_y = -0.35,
+            centre_of_mass_z = -0.212,
+        },
     },
     [507] = {
         name = "ELEGANT",
@@ -597,8 +703,8 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.1,
             centre_of_mass_z = -0.1,
-            traction_multiplier = 0.70,
-            traction_loss = 0.80,
+            traction_multiplier = 0.7,
+            traction_loss = 0.8,
             traction_bias = 0.46,
             max_velocity = 165.0,
             engine_acceleration = 20.0,
@@ -608,16 +714,22 @@ local CARS = {
             brake_bias = 0.55,
             steering_lock = 30.0,
             suspension_force_level = 1.0,
-            suspension_damping_level = 0.10,
+            suspension_damping_level = 0.1,
             suspension_high_spd_com_damp = 0.0,
             suspension_upper_limit = 0.35,
             suspension_lower_limit = -0.15,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.2,
-            collision_damage_multiplier = 0.30,
+            collision_damage_multiplier = 0.3,
         },
-        drift = { suspension_lower_limit = -0.10 },
+        drift = {
+            suspension_lower_limit = -0.1,
+            turn_mass = 4750.0,
+            traction_bias = 0.463,
+            centre_of_mass_y = -0.167,
+            centre_of_mass_z = -0.248,
+        },
     },
     [526] = {
         name = "FORTUNE",
@@ -629,7 +741,7 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.0,
             centre_of_mass_z = -0.2,
-            traction_multiplier = 0.70,
+            traction_multiplier = 0.7,
             traction_loss = 0.84,
             traction_bias = 0.53,
             max_velocity = 160.0,
@@ -642,14 +754,20 @@ local CARS = {
             suspension_force_level = 1.2,
             suspension_damping_level = 0.15,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.30,
-            suspension_lower_limit = -0.10,
+            suspension_upper_limit = 0.3,
+            suspension_lower_limit = -0.1,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.25,
             seat_offset_distance = 0.3,
             collision_damage_multiplier = 0.52,
         },
-        drift = { suspension_lower_limit = -0.08 },
+        drift = {
+            suspension_lower_limit = -0.08,
+            turn_mass = 5220.0,
+            traction_bias = 0.47,
+            centre_of_mass_y = -0.135,
+            centre_of_mass_z = -0.263,
+        },
     },
     [535] = {
         name = "SLAMVAN",
@@ -662,14 +780,14 @@ local CARS = {
             centre_of_mass_y = 0.1,
             centre_of_mass_z = 0.0,
             traction_multiplier = 0.65,
-            traction_loss = 0.90,
-            traction_bias = 0.50,
+            traction_loss = 0.9,
+            traction_bias = 0.5,
             max_velocity = 160.0,
             engine_acceleration = 40.0,
             engine_inertia = 10.0,
             drive_type = "R",
             brake_deceleration = 10.0,
-            brake_bias = 0.50,
+            brake_bias = 0.5,
             steering_lock = 28.0,
             suspension_force_level = 1.6,
             suspension_damping_level = 0.12,
@@ -681,7 +799,51 @@ local CARS = {
             seat_offset_distance = 0.36,
             collision_damage_multiplier = 0.42,
         },
-        drift = { suspension_lower_limit = -0.14 },
+        drift = {
+            suspension_lower_limit = -0.14,
+            turn_mass = 5080.0,
+            traction_bias = 0.455,
+            centre_of_mass_y = -0.161,
+            centre_of_mass_z = -0.206,
+        },
+    },
+    [540] = {
+        name = "VINCENT",
+        neon = { x = 1.0, y = 0.0, z = -0.64 },
+        stock = {
+            mass = 1800.0,
+            turn_mass = 3000.0,
+            drag_mult = 2.0,
+            centre_of_mass_x = 0.0,
+            centre_of_mass_y = 0.3,
+            centre_of_mass_z = 0.0,
+            traction_multiplier = 0.7,
+            traction_loss = 0.8,
+            traction_bias = 0.5,
+            max_velocity = 160.0,
+            engine_acceleration = 18.0,
+            engine_inertia = 20.0,
+            drive_type = "F",
+            brake_deceleration = 5.4,
+            brake_bias = 0.6,
+            steering_lock = 30.0,
+            suspension_force_level = 1.0,
+            suspension_damping_level = 0.09,
+            suspension_high_spd_com_damp = 0.0,
+            suspension_upper_limit = 0.32,
+            suspension_lower_limit = -0.16,
+            suspension_bias = 0.56,
+            suspension_anti_dive_multiplier = 0.0,
+            seat_offset_distance = 0.26,
+            collision_damage_multiplier = 0.54,
+        },
+        drift = {
+            suspension_lower_limit = -0.12,
+            turn_mass = 4890.0,
+            traction_bias = 0.468,
+            centre_of_mass_y = -0.217,
+            centre_of_mass_z = -0.298,
+        },
     },
     [542] = {
         name = "CLOVER",
@@ -694,7 +856,7 @@ local CARS = {
             centre_of_mass_y = 0.0,
             centre_of_mass_z = 0.0,
             traction_multiplier = 0.65,
-            traction_loss = 0.80,
+            traction_loss = 0.8,
             traction_bias = 0.52,
             max_velocity = 160.0,
             engine_acceleration = 24.0,
@@ -704,16 +866,22 @@ local CARS = {
             brake_bias = 0.5,
             steering_lock = 35.0,
             suspension_force_level = 1.0,
-            suspension_damping_level = 0.10,
+            suspension_damping_level = 0.1,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.30,
-            suspension_lower_limit = -0.10,
+            suspension_upper_limit = 0.3,
+            suspension_lower_limit = -0.1,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.25,
             seat_offset_distance = 0.25,
             collision_damage_multiplier = 0.52,
         },
-        drift = { suspension_lower_limit = -0.08 },
+        drift = {
+            suspension_lower_limit = -0.08,
+            turn_mass = 5330.0,
+            traction_bias = 0.48,
+            centre_of_mass_y = -0.127,
+            centre_of_mass_z = -0.249,
+        },
     },
     [545] = {
         name = "HUSTLER",
@@ -733,19 +901,25 @@ local CARS = {
             engine_inertia = 10.0,
             drive_type = "R",
             brake_deceleration = 8.0,
-            brake_bias = 0.50,
+            brake_bias = 0.5,
             steering_lock = 30.0,
             suspension_force_level = 0.45,
             suspension_damping_level = 0.1,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.10,
+            suspension_upper_limit = 0.1,
             suspension_lower_limit = -0.15,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.5,
             seat_offset_distance = 0.18,
             collision_damage_multiplier = 0.45,
         },
-        drift = { suspension_lower_limit = -0.12 },
+        drift = {
+            suspension_lower_limit = -0.12,
+            turn_mass = 4800.0,
+            traction_bias = 0.467,
+            centre_of_mass_y = -0.128,
+            centre_of_mass_z = -0.353,
+        },
     },
     [550] = {
         name = "SUNRISE",
@@ -757,7 +931,7 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.3,
             centre_of_mass_z = 0.0,
-            traction_multiplier = 0.70,
+            traction_multiplier = 0.7,
             traction_loss = 0.8,
             traction_bias = 0.52,
             max_velocity = 160.0,
@@ -765,19 +939,25 @@ local CARS = {
             engine_inertia = 5.0,
             drive_type = "F",
             brake_deceleration = 5.4,
-            brake_bias = 0.60,
+            brake_bias = 0.6,
             steering_lock = 30.0,
             suspension_force_level = 1.0,
             suspension_damping_level = 0.09,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.30,
+            suspension_upper_limit = 0.3,
             suspension_lower_limit = -0.12,
             suspension_bias = 0.55,
             suspension_anti_dive_multiplier = 0.0,
             seat_offset_distance = 0.26,
             collision_damage_multiplier = 0.54,
         },
-        drift = { suspension_lower_limit = -0.12 },
+        drift = {
+            suspension_lower_limit = -0.12,
+            turn_mass = 5150.0,
+            traction_bias = 0.459,
+            centre_of_mass_y = -0.254,
+            centre_of_mass_z = -0.293,
+        },
     },
     [551] = {
         name = "MERIT",
@@ -788,7 +968,7 @@ local CARS = {
             drag_mult = 2.2,
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.2,
-            centre_of_mass_z = -0.10,
+            centre_of_mass_z = -0.1,
             traction_multiplier = 0.65,
             traction_loss = 0.8,
             traction_bias = 0.49,
@@ -809,7 +989,13 @@ local CARS = {
             seat_offset_distance = 0.2,
             collision_damage_multiplier = 0.56,
         },
-        drift = { suspension_lower_limit = -0.06 },
+        drift = {
+            suspension_lower_limit = -0.06,
+            turn_mass = 5130.0,
+            traction_bias = 0.492,
+            centre_of_mass_y = -0.133,
+            centre_of_mass_z = -0.266,
+        },
     },
     [558] = {
         name = "URANUS",
@@ -821,7 +1007,7 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.1,
             centre_of_mass_z = -0.3,
-            traction_multiplier = 0.80,
+            traction_multiplier = 0.8,
             traction_loss = 0.85,
             traction_bias = 0.47,
             max_velocity = 200.0,
@@ -835,13 +1021,19 @@ local CARS = {
             suspension_damping_level = 0.15,
             suspension_high_spd_com_damp = 0.0,
             suspension_upper_limit = 0.28,
-            suspension_lower_limit = -0.10,
+            suspension_lower_limit = -0.1,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.25,
-            collision_damage_multiplier = 0.60,
+            collision_damage_multiplier = 0.6,
         },
-        drift = { suspension_lower_limit = -0.08 },
+        drift = {
+            suspension_lower_limit = -0.08,
+            turn_mass = 5740.0,
+            traction_bias = 0.442,
+            centre_of_mass_y = -0.216,
+            centre_of_mass_z = -0.108,
+        },
     },
     [559] = {
         name = "JESTER",
@@ -864,16 +1056,22 @@ local CARS = {
             brake_bias = 0.45,
             steering_lock = 30.0,
             suspension_force_level = 1.1,
-            suspension_damping_level = 0.10,
+            suspension_damping_level = 0.1,
             suspension_high_spd_com_damp = 0.0,
             suspension_upper_limit = 0.28,
             suspension_lower_limit = -0.15,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.25,
-            collision_damage_multiplier = 0.60,
+            collision_damage_multiplier = 0.6,
         },
-        drift = { suspension_lower_limit = -0.15 },
+        drift = {
+            suspension_lower_limit = -0.15,
+            turn_mass = 5270.0,
+            traction_bias = 0.45,
+            centre_of_mass_y = -0.135,
+            centre_of_mass_z = -0.136,
+        },
     },
     [561] = {
         name = "STRATUM",
@@ -885,7 +1083,7 @@ local CARS = {
             centre_of_mass_x = 0.0,
             centre_of_mass_y = 0.1,
             centre_of_mass_z = -0.1,
-            traction_multiplier = 0.60,
+            traction_multiplier = 0.6,
             traction_loss = 0.85,
             traction_bias = 0.5,
             max_velocity = 200.0,
@@ -903,9 +1101,15 @@ local CARS = {
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.25,
-            collision_damage_multiplier = 0.60,
+            collision_damage_multiplier = 0.6,
         },
-        drift = { suspension_lower_limit = -0.10 },
+        drift = {
+            suspension_lower_limit = -0.1,
+            turn_mass = 4620.0,
+            traction_bias = 0.493,
+            centre_of_mass_y = 0.001,
+            centre_of_mass_z = -0.265,
+        },
     },
     [562] = {
         name = "ELEGY",
@@ -928,16 +1132,98 @@ local CARS = {
             brake_bias = 0.5,
             steering_lock = 35.0,
             suspension_force_level = 1.0,
-            suspension_damping_level = 0.20,
+            suspension_damping_level = 0.2,
             suspension_high_spd_com_damp = 0.0,
             suspension_upper_limit = 0.28,
-            suspension_lower_limit = -0.10,
+            suspension_lower_limit = -0.1,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.3,
             seat_offset_distance = 0.25,
-            collision_damage_multiplier = 0.60,
+            collision_damage_multiplier = 0.6,
         },
-        drift = { suspension_lower_limit = -0.08 },
+        drift = {
+            suspension_lower_limit = -0.08,
+            turn_mass = 5000.0,
+            traction_bias = 0.48,
+            centre_of_mass_y = 0.0,
+            centre_of_mass_z = -0.15,
+        },
+    },
+    [565] = {
+        name = "FLASH",
+        neon = { x = 0.8, y = 0.0, z = -0.4 },
+        stock = {
+            mass = 1400.0,
+            turn_mass = 2998.3,
+            drag_mult = 2.2,
+            centre_of_mass_x = 0.0,
+            centre_of_mass_y = 0.2,
+            centre_of_mass_z = -0.1,
+            traction_multiplier = 0.75,
+            traction_loss = 0.9,
+            traction_bias = 0.5,
+            max_velocity = 200.0,
+            engine_acceleration = 24.0,
+            engine_inertia = 10.0,
+            drive_type = "F",
+            brake_deceleration = 8.0,
+            brake_bias = 0.55,
+            steering_lock = 30.0,
+            suspension_force_level = 1.4,
+            suspension_damping_level = 0.15,
+            suspension_high_spd_com_damp = 0.0,
+            suspension_upper_limit = 0.28,
+            suspension_lower_limit = -0.1,
+            suspension_bias = 0.5,
+            suspension_anti_dive_multiplier = 0.3,
+            seat_offset_distance = 0.25,
+            collision_damage_multiplier = 0.6,
+        },
+        drift = {
+            suspension_lower_limit = -0.1,
+            turn_mass = 5720.0,
+            traction_bias = 0.469,
+            centre_of_mass_y = -0.127,
+            centre_of_mass_z = -0.143,
+        },
+    },
+    [587] = {
+        name = "EUROS",
+        neon = { x = 1.0, y = 0.0, z = -0.52 },
+        stock = {
+            mass = 1400.0,
+            turn_mass = 2998.3,
+            drag_mult = 2.2,
+            centre_of_mass_x = 0.0,
+            centre_of_mass_y = 0.1,
+            centre_of_mass_z = -0.1,
+            traction_multiplier = 0.7,
+            traction_loss = 0.8,
+            traction_bias = 0.5,
+            max_velocity = 200.0,
+            engine_acceleration = 24.0,
+            engine_inertia = 5.0,
+            drive_type = "4",
+            brake_deceleration = 8.0,
+            brake_bias = 0.55,
+            steering_lock = 30.0,
+            suspension_force_level = 1.2,
+            suspension_damping_level = 0.15,
+            suspension_high_spd_com_damp = 0.0,
+            suspension_upper_limit = 0.3,
+            suspension_lower_limit = -0.1,
+            suspension_bias = 0.5,
+            suspension_anti_dive_multiplier = 0.3,
+            seat_offset_distance = 0.25,
+            collision_damage_multiplier = 0.6,
+        },
+        drift = {
+            suspension_lower_limit = -0.08,
+            turn_mass = 5200.0,
+            traction_bias = 0.436,
+            centre_of_mass_y = -0.208,
+            centre_of_mass_z = -0.171,
+        },
     },
     [602] = {
         name = "ALPHA",
@@ -962,14 +1248,20 @@ local CARS = {
             suspension_force_level = 1.2,
             suspension_damping_level = 0.12,
             suspension_high_spd_com_damp = 0.0,
-            suspension_upper_limit = 0.30,
+            suspension_upper_limit = 0.3,
             suspension_lower_limit = -0.15,
             suspension_bias = 0.5,
             suspension_anti_dive_multiplier = 0.4,
             seat_offset_distance = 0.25,
-            collision_damage_multiplier = 0.50,
+            collision_damage_multiplier = 0.5,
         },
-        drift = { suspension_lower_limit = -0.13 },
+        drift = {
+            suspension_lower_limit = -0.13,
+            turn_mass = 4890.0,
+            traction_bias = 0.461,
+            centre_of_mass_y = -0.134,
+            centre_of_mass_z = -0.269,
+        },
     },
     [603] = {
         name = "PHOENIX",
@@ -999,9 +1291,15 @@ local CARS = {
             suspension_bias = 0.59,
             suspension_anti_dive_multiplier = 0.4,
             seat_offset_distance = 0.25,
-            collision_damage_multiplier = 0.50,
+            collision_damage_multiplier = 0.5,
         },
-        drift = { suspension_lower_limit = -0.18 },
+        drift = {
+            suspension_lower_limit = -0.18,
+            turn_mass = 4470.0,
+            traction_bias = 0.446,
+            centre_of_mass_y = -0.132,
+            centre_of_mass_z = -0.272,
+        },
     },
 }
 
@@ -1029,6 +1327,7 @@ local HANDLING = {
         DRAG_MULT = 0x10,
         GEARS = 0x2C,
         DRIVE_TYPE = 0x74,
+        NUM_GEARS = 0x76,
         FLAGS = 0x78,
         ENGINE_ACCEL = 0x7C,
         MAX_VELOCITY = 0x84,
@@ -1037,6 +1336,10 @@ local HANDLING = {
         PERCENT_SUBMERGED = 0x20,
         BUOYANCY_CONSTANT = 0x24,
         COLLISION_DAMAGE = 0xC8,
+    },
+    VEH = {
+        CURRENT_GEAR = 0x4B4,
+        GEAR_CHANGE_COUNT = 0x4B8,
     },
     PHYS = {
         MASS = 0x8C,
@@ -1119,6 +1422,24 @@ function writeHandling(base, profile)
     mem.setfloat(base + OFF.BUOYANCY_CONSTANT, buoyancy, false)
 end
 
+function clampCurrentGear(car, maxGear)
+    if not car or not doesVehicleExist(car) then return end
+
+    local carPtr = getCarPointer(car)
+    if carPtr == 0 then return end
+
+    local gear = mem.getuint8(carPtr + HANDLING.VEH.CURRENT_GEAR, false)
+    if gear > maxGear then
+        mem.setuint8(carPtr + HANDLING.VEH.CURRENT_GEAR, maxGear, false)
+        mem.setfloat(carPtr + HANDLING.VEH.GEAR_CHANGE_COUNT, 0.0, false)
+    end
+end
+
+function getHandlingNumGears(base)
+    if not base or base == 0 then return DRIFT.GEARS end
+    return mem.getuint8(base + HANDLING.OFF.NUM_GEARS, false)
+end
+
 function updateCarPhysics(car, profile, base)
     local carPtr = getCarPointer(car)
     if carPtr == 0 then return end
@@ -1153,9 +1474,12 @@ function applyDriftTransmission(base, profile)
     mem.setfloat(scratch + OFF.DRAG_MULT, profile.drag_mult, false)
     mem.setfloat(scratch + OFF.ENGINE_ACCEL, profile.engine_acceleration * 0.4, false)
     mem.setfloat(scratch + OFF.MAX_VELOCITY, profile.max_velocity, false)
+    mem.setuint8(scratch + OFF.NUM_GEARS, DRIFT.GEARS, false)
 
     local flags = mem.getuint32(scratch + OFF.FLAGS, false)
-    mem.setuint32(scratch + OFF.FLAGS, flags - (flags % 4), false)
+    flags = bit.band(flags, bit.bnot(3))
+    flags = bit.bor(flags, 1)
+    mem.setuint32(scratch + OFF.FLAGS, toUint32(flags), false)
 
     callMethod(HANDLING.CONVERT_DATA_TO_GAME_UNITS, HANDLING.MANAGER, 1, 0, scratch)
 
@@ -1236,8 +1560,13 @@ local STEER = {
     MIN_SPEED = 0.05,
     SEND_KEYS_PER_RAD = 256,
     RECV_KEYS_PER_RAD = 166,
+    TICK = 1 / 40,
+    MAX_TICKS = 5,
+    TIME_STEP_ADDR = 0xB7CB5C,
     enabled = false,
     turn = 0,
+    wheel = 0,
+    accumulator = 0,
 }
 
 patchTurning = makeCodePatch(STEER.PATCH.ADDR, STEER.PATCH.BYTES, STEER.PATCH.ORIGINAL)
@@ -1267,6 +1596,8 @@ function setCounterSteerEnabled(state)
     if STEER.enabled == state then return end
     STEER.enabled = state
     STEER.turn = 0
+    STEER.wheel = 0
+    STEER.accumulator = STEER.TICK
     patchTurning(state)
 end
 
@@ -1306,11 +1637,7 @@ function updateManualTurn()
     end
 end
 
-function updateSteering()
-    local car = currentCar.handle
-
-    updateManualTurn()
-
+function getWheelAngle(car)
     local wheel = STEER.turn
     local vx, vy = getCarVelocity(car)
     if math.sqrt(vx * vx + vy * vy) > STEER.MIN_SPEED then
@@ -1319,11 +1646,30 @@ function updateSteering()
             wheel = clamp(slip * STEER.MULT + STEER.turn, -STEER.MAX_WHEEL_ANGLE, STEER.MAX_WHEEL_ANGLE)
         end
     end
-    mem.setfloat(getWheelAngleAddress(car), wheel, true)
+    return wheel
+end
+
+function updateSteering()
+    local car = currentCar.handle
+
+    local frameTime = mem.getfloat(STEER.TIME_STEP_ADDR, false) / 50
+    STEER.accumulator = math.min(STEER.accumulator + frameTime, STEER.TICK * STEER.MAX_TICKS)
+
+    local ticked = false
+    while STEER.accumulator >= STEER.TICK - 0.0001 do
+        STEER.accumulator = STEER.accumulator - STEER.TICK
+        updateManualTurn()
+        ticked = true
+    end
+
+    if ticked then
+        STEER.wheel = getWheelAngle(car)
+    end
+
+    mem.setfloat(getWheelAngleAddress(car), STEER.wheel, true)
 end
 
 setExtraAirResistanceDisabled = makeCodePatch(DRIFT.AIR_RESISTANCE.ADDR, DRIFT.AIR_RESISTANCE.PATCH)
-setEqualGearMultipliers = makeCodePatch(DRIFT.GEAR_MULT.ADDR, DRIFT.GEAR_MULT.PATCH)
 setNitroDisabled = makeCodePatch(DRIFT.NITRO_CONTROL.ADDR, DRIFT.NITRO_CONTROL.PATCH)
 
 function stopActiveNitro(car)
@@ -1371,10 +1717,10 @@ function applyHandling(driftEnabled)
     end
 
     updateCarPhysics(car, profile, base)
+    clampCurrentGear(car, getHandlingNumGears(base))
 
     setCounterSteerEnabled(driftEnabled)
     setExtraAirResistanceDisabled(driftEnabled)
-    setEqualGearMultipliers(driftEnabled)
     setNitroDisabled(driftEnabled)
     setHydraulicsDisabled(car, driftEnabled)
 
@@ -1389,11 +1735,11 @@ function disableDriftMode()
     setHydraulicsDisabled(currentCar.handle, false)
     restoreStockHandling(base, HANDLING.stock[base])
     updateCarPhysics(currentCar.handle, currentCar.stock_profile, base)
+    clampCurrentGear(currentCar.handle, getHandlingNumGears(base))
 
     DRIFT.enabled = false
     setCounterSteerEnabled(false)
     setExtraAirResistanceDisabled(false)
-    setEqualGearMultipliers(false)
     setNitroDisabled(false)
 end
 
@@ -1803,6 +2149,115 @@ function updateCruiseControl()
     local angle = math.min(math.abs(speedDiff) * CRUISE.SPEED_TO_ANGLE, CRUISE.MAX_ANGLE)
     local value = math.floor(math.sin(math.rad(angle)) * CRUISE.MAX_BUTTON_VALUE)
     mem.setint16(CRUISE.PAD_POINTER + buttonOffset, value, false)
+end
+
+-- ============================================================================
+-- Камера в транспорте
+-- ============================================================================
+
+local CAMERA_MODE = {
+    DEFAULT = 3,
+    NAMES = { "Выключено", "Дрифт авто", "Все авто", "Весь транспорт" },
+}
+
+function getCameraMode()
+    return clamp(cfg.settings.camera_mode or CAMERA_MODE.DEFAULT, 0, #CAMERA_MODE.NAMES - 1)
+end
+
+function isCameraSettingsActive()
+    local car = currentCar.handle
+    if not car then return false end
+
+    local mode = getCameraMode()
+    if mode == 0 then return false end
+    if mode == 1 then return currentCar.stock_profile ~= nil end
+    if mode == 2 then return currentCar.is_automobile == true end
+
+    return true
+end
+
+local FOV = {
+    DEFAULT = 70,
+    MIN = 70,
+    MAX = 100,
+    LERP_TIME = 600000,
+    REFRESH_INTERVAL = 300,
+    applied = nil,
+    applied_at = 0,
+}
+
+function getFov()
+    return clamp(round(cfg.settings.fov or FOV.DEFAULT), FOV.MIN, FOV.MAX)
+end
+
+function applyFov()
+    if not isPlayerPlaying(PLAYER_HANDLE) or not isCameraSettingsActive() then
+        resetFov()
+        return
+    end
+
+    local fov = getFov()
+    local now = os.clock()
+    if FOV.applied ~= fov or (now - FOV.applied_at) >= FOV.REFRESH_INTERVAL then
+        cameraSetLerpFov(fov, fov, FOV.LERP_TIME, true)
+        FOV.applied = fov
+        FOV.applied_at = now
+    end
+end
+
+function resetFov()
+    if not FOV.applied then return end
+
+    cameraSetLerpFov(FOV.DEFAULT, FOV.DEFAULT, 100, false)
+    FOV.applied = nil
+end
+
+function setFov(value)
+    cfg.settings.fov = clamp(round(value), FOV.MIN, FOV.MAX)
+    saveConfig(cfg)
+    applyFov()
+end
+
+local CAM_HEIGHT = {
+    TABLES = { 0x8CC41C, 0x8CC430, 0x8CC444 },
+    COUNT = 5,
+    DEFAULT = 0,
+    MIN = 0,
+    MAX = 0.50,
+    SLIDER_MAX = 50,
+    SCALE = 100,
+    delta = 0,
+    original = {},
+}
+
+function getCameraHeight()
+    return clamp(cfg.settings.camera_height or CAM_HEIGHT.DEFAULT, CAM_HEIGHT.MIN, CAM_HEIGHT.MAX)
+end
+
+function captureCameraHeightDefaults()
+    if next(CAM_HEIGHT.original) ~= nil then return end
+
+    for _, base in ipairs(CAM_HEIGHT.TABLES) do
+        for i = 0, CAM_HEIGHT.COUNT - 1 do
+            local addr = base + i * 4
+            CAM_HEIGHT.original[addr] = mem.getfloat(addr, false)
+        end
+    end
+end
+
+function setCameraHeight(delta)
+    if CAM_HEIGHT.delta == delta then return end
+
+    captureCameraHeightDefaults()
+    for addr, value in pairs(CAM_HEIGHT.original) do
+        mem.setfloat(addr, value + delta, true)
+    end
+
+    CAM_HEIGHT.delta = delta
+end
+
+function applyCameraHeight()
+    setCameraHeight(isCameraSettingsActive() and getCameraHeight() or 0)
 end
 
 -- ============================================================================
@@ -2368,6 +2823,8 @@ local ui = {
     ),
     neon_mode = imgui.new.int(clamp(cfg.tuning.neon.mode, 1, #NEON.PATTERNS)),
     neon_size = imgui.new.float(clamp(cfg.tuning.neon.size, 0.1, 3.0)),
+    fov = imgui.new.int(getFov()),
+    camera_height = imgui.new.int(round(getCameraHeight() * CAM_HEIGHT.SCALE)),
 }
 
 local sharedSizes = {
@@ -3015,9 +3472,6 @@ function components.AboutCard()
         imgui.Spacing()
 
         imgui.TextWrapped("Дрифт-режим можно включать и выключать прямо во время движения. Никаких перезаходов в интерьер или переспавна автомобиля.")
-        imgui.Spacing()
-
-        imgui.TextWrapped("Чтобы автомобиль нормально дрифтовал, необходимо включить ограничение FPS. Рекомендуемое значение - 60 кадров в секунду.")
     end
     imgui.EndChild()
 
@@ -3080,7 +3534,7 @@ function components.CommunityCard()
 
             local title_size = imgui.CalcTextSize(link.title)
             dl:AddText(imgui.ImVec2(text_x, center_y - title_size.y - 2), imgui.GetColorU32Vec4(colors.foreground), link.title)
-            
+
             imgui.PushFont(fonts.sm)
             dl:AddText(imgui.ImVec2(text_x, center_y + 2), imgui.GetColorU32Vec4(colors.muted), link.subtitle)
             imgui.PopFont()
@@ -3426,7 +3880,7 @@ local HUD = {
     RIGHT_MARGIN = 18,
     LABEL_WIDTH = 72,
     PADDING = imgui.ImVec2(12, 10),
-    MODES = { "Выключено", "Дрифт авто", "Все авто" },
+    MODES = { "Выключено", "Дрифт авто", "Все авто", "Весь транспорт" },
     ITEMS = {
         { key = "drift", label = "DRIFT" },
         { key = "engine", label = "ENGINE" },
@@ -3448,11 +3902,10 @@ function isHudVisible()
     local car = currentCar.handle
     if not car or not doesVehicleExist(car) or not currentCar.is_driver then return false end
 
-    if mode == 1 then
-        return currentCar.stock_profile ~= nil
-    end
+    if mode == 1 then return currentCar.stock_profile ~= nil end
+    if mode == 2 then return currentCar.is_automobile end
 
-    return currentCar.is_automobile
+    return true
 end
 
 function components.HudSettingsCard()
@@ -3518,6 +3971,79 @@ function components.HudSettingsCard()
             imgui.NextColumn()
         end
         imgui.Columns(1)
+    end
+    imgui.EndChild()
+
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar()
+end
+
+function components.CameraCard()
+    local colors = getTheme().colors
+    local card_h = 140
+    local label_fov = "Поле зрения (FOV)"
+    local label_height = "Высота камеры"
+    local label_w = math.max(imgui.CalcTextSize(label_fov).x, imgui.CalcTextSize(label_height).x)
+
+    imgui.PushStyleVarFloat(imgui.StyleVar.ChildBorderSize, 1.0)
+    imgui.PushStyleColor(imgui.Col.Border, colors.line)
+    imgui.PushStyleColor(imgui.Col.ChildBg, colors.surface)
+
+    local flags = imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoScrollWithMouse
+    if imgui.BeginChild("##camera_card", imgui.ImVec2(0, card_h), true, flags) then
+        local row_x = imgui.GetCursorPosX()
+
+        local combo_w = 156
+        local mode = getCameraMode()
+        local row_w = imgui.GetContentRegionAvail().x
+
+        imgui.AlignTextToFramePadding()
+        imgui.TextDisabled("Режим активации")
+
+        imgui.SameLine()
+        imgui.SetCursorPosX(row_x + row_w - combo_w)
+        imgui.SetNextItemWidth(combo_w)
+        if imgui.BeginCombo("##camera_mode", CAMERA_MODE.NAMES[mode + 1]) then
+            for i, name in ipairs(CAMERA_MODE.NAMES) do
+                local selected = mode + 1 == i
+                if imgui.Selectable(name, selected) then
+                    cfg.settings.camera_mode = i - 1
+                    saveConfig(cfg)
+                end
+                if selected then
+                    imgui.SetItemDefaultFocus()
+                end
+            end
+            imgui.EndCombo()
+        end
+
+        imgui.Separator()
+
+        imgui.AlignTextToFramePadding()
+        imgui.Text(label_fov)
+
+        imgui.SameLine()
+        imgui.SetCursorPosX(row_x + label_w + 20)
+
+        imgui.SetNextItemWidth(-1)
+        if imgui.SliderInt("##fov_slider", ui.fov, FOV.MIN, FOV.MAX, "%d°") then
+            setFov(ui.fov[0])
+        end
+
+        imgui.SetCursorPosX(row_x)
+
+        imgui.AlignTextToFramePadding()
+        imgui.Text(label_height)
+
+        imgui.SameLine()
+        imgui.SetCursorPosX(row_x + label_w + 20)
+
+        imgui.SetNextItemWidth(-1)
+        if imgui.SliderInt("##camera_height_slider", ui.camera_height, 0, CAM_HEIGHT.SLIDER_MAX, "%d") then
+            cfg.settings.camera_height = ui.camera_height[0] / CAM_HEIGHT.SCALE
+            saveConfig(cfg)
+            applyCameraHeight()
+        end
     end
     imgui.EndChild()
 
@@ -3754,8 +4280,22 @@ imgui.OnInitialize(function()
     applyTheme(getTheme())
 end)
 
+ffi.cdef[[ short __stdcall GetKeyState(int nVirtKey); ]]
+
+function releaseStuckMouseButtons()
+    local io = imgui.GetIO()
+    local buttons = { keys.VK_LBUTTON, keys.VK_RBUTTON, keys.VK_MBUTTON }
+
+    for i, vk in ipairs(buttons) do
+        if io.MouseDown[i - 1] and ffi.C.GetKeyState(vk) >= 0 then
+            io.MouseDown[i - 1] = false
+        end
+    end
+end
+
 local mainFrame = imgui.OnFrame(
     function() return window[0] end,
+    releaseStuckMouseButtons,
     function()
         local sw, sh = getScreenResolution()
 
@@ -3818,6 +4358,11 @@ local mainFrame = imgui.OnFrame(
             if imgui.BeginTabItem("Настройки") then
                 components.Section("HUD")
                 components.HudSettingsCard()
+
+                imgui.Spacing()
+
+                components.Section("КАМЕРА")
+                components.CameraCard()
 
                 imgui.Spacing()
 
@@ -3906,6 +4451,8 @@ function main()
 
         updateNeon()
         updateStrobes()
+        applyFov()
+        applyCameraHeight()
 
         if car then
             if currentCar.is_driver and not isCharInFlyingVehicle(PLAYER_PED) then
@@ -3955,11 +4502,12 @@ end
 
 function onScriptTerminate(script, quitGame)
     if script == thisScript() then
+        resetFov()
+        setCameraHeight(0)
         mainFrame.HideCursor = false
         imgui.DisableInput = false
         patchTurning(false)
         setExtraAirResistanceDisabled(false)
-        setEqualGearMultipliers(false)
         setNitroDisabled(false)
         setVisualDamageDisabled(false)
         uninstallCamber()
@@ -3977,8 +4525,12 @@ function onScriptTerminate(script, quitGame)
         end
 
         if DRIFT.enabled then
-            setHydraulicsDisabled(currentCar.handle, false)
-            updateCarPhysics(currentCar.handle, currentCar.stock_profile, currentCar.handling_base)
+            local car = currentCar.handle
+            if car and doesVehicleExist(car) then
+                setHydraulicsDisabled(car, false)
+                updateCarPhysics(car, currentCar.stock_profile, currentCar.handling_base)
+                clampCurrentGear(car, getHandlingNumGears(currentCar.handling_base))
+            end
         end
 
         if HANDLING.scratch then
